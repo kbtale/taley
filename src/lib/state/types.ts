@@ -1,10 +1,25 @@
 export type ViewMode = 'genesis' | 'architect' | 'mutation';
 
+export type WorkspaceSection = 'chronicles' | 'atlas' | 'lexicon' | 'settings';
+
+export type MobilePane = 'graph' | 'feed' | 'codex' | 'search';
+
 export interface Universe {
 	id: string;
 	name: string;
 	premise: string;
 	constraints: string[];
+	createdAt?: string;
+}
+
+export interface UniverseSummary {
+	id: string;
+	name: string;
+	premise: string;
+	constraints: string[];
+	createdAt?: string;
+	nodeCount: number;
+	edgeCount: number;
 }
 
 export type EventType = 'node_added' | 'mutation' | 'discovery';
@@ -27,6 +42,8 @@ export type NodeCategory =
 	| 'Phenomenon'
 	| 'Unknown';
 
+export type VisualNature = 'Positive' | 'Negative' | 'Hierarchical' | 'Neutral' | 'Belonging';
+
 export interface AppNode {
 	id: string;
 	name: string;
@@ -41,21 +58,29 @@ export interface AppEdge {
 	source: string;
 	target: string;
 	label?: string;
-	// visual_nature?: 'Positive' | 'Negative' | 'Hierarchical' | 'Neutral' | 'Belonging';
-	// relational_context?: string;
+	visual_nature?: VisualNature;
+	relational_context?: string;
 }
 
 export type MutationState = 'idle' | 'calculating' | 'reviewing';
 
+export interface MutationDiffItem {
+	id: string;
+	nodeId: string;
+	nodeName: string;
+	field: string;
+	oldValue: string;
+	newValue: string;
+	accepted: boolean;
+}
+
 export interface PendingMutation {
 	id: string;
 	description: string;
-	affectedNodes: string[]; // Node IDs
-	diffs: {
-		nodeId: string;
-		nodeName: string;
-		field: string;
-		oldValue: string;
-		newValue: string;
-	}[];
+	summary?: string;
+	affectedNodes: string[];
+	diffs: MutationDiffItem[];
+	nodesToCreate?: AppNode[];
+	edgesToCreate?: AppEdge[];
+	nodeIdsToDelete?: string[];
 }

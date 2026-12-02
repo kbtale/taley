@@ -37,11 +37,13 @@
 					diffs: protagonist
 						? [
 								{
+									id: crypto.randomUUID(),
 									nodeId: protagonist.id,
 									nodeName: protagonist.name,
 									field: 'description',
 									oldValue: protagonist.description,
-									newValue: 'A being fully synthesized with the rhythmic resonance of the rift.'
+									newValue: 'A being fully synthesized with the rhythmic resonance of the rift.',
+									accepted: true
 								}
 							]
 						: []
