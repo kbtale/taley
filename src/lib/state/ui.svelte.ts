@@ -52,6 +52,10 @@ export class UIState {
 	mutationState = $state<MutationState>('idle');
 	pendingMutation = $state<PendingMutation | null>(null);
 
+	forgeDialogOpen = $state(false);
+	exportDialogOpen = $state(false);
+	commandPaletteOpen = $state(false);
+
 	isCodexOpen = $derived(this.selectedNode !== null);
 
 	setDbStatus(status: string) {

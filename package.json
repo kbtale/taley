@@ -46,6 +46,8 @@
 		"vitest-browser-svelte": "^3.1.0"
 	},
 	"dependencies": {
+		"@ui-sdk/core": "^0.1.0-beta.23",
+		"@ui-sdk/svelte": "^0.1.0-beta.23",
 		"surrealdb": "^2.0.3",
 		"svelvet": "^11.0.5",
 		"zod": "^4.3.6"
