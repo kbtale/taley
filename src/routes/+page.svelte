@@ -16,7 +16,7 @@
 	<div class="flex h-full w-full overflow-hidden bg-linen">
 		<SidePanel />
 		<GraphCanvas />
-		
+
 		{#if ui.mutationState === 'reviewing'}
 			<DiffSidebar />
 		{:else}

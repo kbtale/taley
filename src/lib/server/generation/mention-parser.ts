@@ -6,16 +6,15 @@ const MENTION_PATTERN = /([a-z])!([^!]+)!\1(?:'s)?/g;
 export function parseMentionTokens(text: string): MentionToken[] {
 	const tokens: MentionToken[] = [];
 	const seen = new Set<string>();
-	let match: RegExpExecArray | null;
 
-	while ((match = MENTION_PATTERN.exec(text)) !== null) {
+	for (const match of text.matchAll(MENTION_PATTERN)) {
 		const categoryInitial = match[1] ?? '';
 		const name = (match[2] ?? '').trim();
 		if (!name) {
 			continue;
 		}
 		const rawToken = match[0];
-		const offset = match.index;
+		const offset = match.index ?? 0;
 		const key = `${categoryInitial}|${name}|${offset}`;
 		if (seen.has(key)) {
 			continue;
@@ -37,9 +36,11 @@ export function extractMentionsFromNodes(nodes: Node[]): MentionRecord[] {
 	const mentions: MentionRecord[] = [];
 
 	for (const node of nodes) {
-		const payloadDescription =
-			node.category === 'Character' ? '' : (node.payload.description ?? '');
-		const text = [node.description, payloadDescription].filter(Boolean).join('\n');
+		const secondaryText =
+			node.category === 'Character'
+				? (node.payload.biography ?? '')
+				: (node.payload.description ?? '');
+		const text = [node.description, secondaryText].filter(Boolean).join('\n');
 		const parsed = parseMentionTokens(text);
 
 		for (const token of parsed) {

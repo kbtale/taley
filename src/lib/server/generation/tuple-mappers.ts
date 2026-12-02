@@ -19,12 +19,13 @@ export function mapUniverseTupleToMetadata(tuple: UniverseMetadataTuple) {
 }
 
 export function mapEnvironmentTupleToNode(
+	universeId: string,
 	tuple: EnvironmentNodeTuple,
 	category: EnvironmentCategory,
 	index: number
 ): Node {
 	const [name, description, dynamicAttributes] = tuple;
-	const id = buildNodeId(category.toLowerCase(), name, index);
+	const id = buildNodeId(universeId, category.toLowerCase(), name, index);
 	return {
 		id,
 		name,
@@ -37,7 +38,11 @@ export function mapEnvironmentTupleToNode(
 	};
 }
 
-export function mapCharacterTupleToNode(tuple: CharacterNodeTuple, index: number): Node {
+export function mapCharacterTupleToNode(
+	universeId: string,
+	tuple: CharacterNodeTuple,
+	index: number
+): Node {
 	const [
 		name,
 		description,
@@ -60,7 +65,7 @@ export function mapCharacterTupleToNode(tuple: CharacterNodeTuple, index: number
 		dynamicAttributes
 	] = tuple;
 
-	const id = buildNodeId('character', name, index);
+	const id = buildNodeId(universeId, 'character', name, index);
 
 	return {
 		id,

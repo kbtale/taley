@@ -19,8 +19,8 @@
 	function centerView() {}
 </script>
 
-<div 
-	class="flex-1 relative overflow-hidden canvas-grid" 
+<div
+	class="flex-1 relative overflow-hidden canvas-grid"
 	onclick={(e) => {
 		if (e.target === e.currentTarget) ui.selectNode(null);
 	}}
@@ -28,8 +28,15 @@
 >
 	<Svelvet minimap={false} controls={false} fitView>
 		{#each nodes as node (node.id)}
-			{@const isMutating = ui.mutationState === 'reviewing' && ui.pendingMutation?.affectedNodes.includes(node.id)}
-			<Node id={node.id} position={{ x: node.position.x, y: node.position.y }} bgColor="transparent" borderColor="transparent" let:grabHandle>
+			{@const isMutating =
+				ui.mutationState === 'reviewing' && ui.pendingMutation?.affectedNodes.includes(node.id)}
+			<Node
+				id={node.id}
+				position={{ x: node.position.x, y: node.position.y }}
+				bgColor="transparent"
+				borderColor="transparent"
+				let:grabHandle
+			>
 				<div use:grabHandle>
 					{#if node.category === 'Character'}
 						<BiologicalNode {node} onclick={handleNodeClick} mutating={isMutating} />
@@ -46,7 +53,7 @@
 
 <style>
 	.canvas-grid {
-		background-color: #FAF0E6;
+		background-color: #faf0e6;
 		background-image: radial-gradient(#d7c3b2 0.5px, transparent 0.5px);
 		background-size: 24px 24px;
 	}

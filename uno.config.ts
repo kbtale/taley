@@ -11,10 +11,7 @@ import {
 
 export default defineConfig({
 	shortcuts: [],
-	transformers: [
-		transformerDirectives(),
-		transformerVariantGroup()
-	],
+	transformers: [transformerDirectives(), transformerVariantGroup()],
 	theme: {
 		colors: {
 			linen: '#FAF0E6',

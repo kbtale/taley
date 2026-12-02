@@ -1,38 +1,38 @@
 version: 2
 updates:
   # maintain npm dependencies
-  - package-ecosystem: "npm"
-    directory: "/"
+  - package-ecosystem: 'npm'
+    directory: '/'
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "04:00"
-      timezone: "America/New_York"
+      interval: 'weekly'
+      day: 'monday'
+      time: '04:00'
+      timezone: 'America/New_York'
     open-pull-requests-limit: 10
     labels:
-      - "dependencies"
+      - 'dependencies'
     commit-message:
-      prefix: "chore(deps)"
+      prefix: 'chore(deps)'
     groups:
       dev-dependencies:
         patterns:
-          - "*"
-        dependency-type: "development"
+          - '*'
+        dependency-type: 'development'
       production-dependencies:
         patterns:
-          - "*"
-        dependency-type: "production"
+          - '*'
+        dependency-type: 'production'
     ignore:
-      - dependency-name: "typescript"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
 
   # maintain GitHub Actions workflow dependencies
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: 'github-actions'
+    directory: '/'
     schedule:
-      interval: "monthly"
+      interval: 'monthly'
     labels:
-      - "ci"
-      - "dependencies"
+      - 'ci'
+      - 'dependencies'
     commit-message:
-      prefix: "ci(actions)"
+      prefix: 'ci(actions)'

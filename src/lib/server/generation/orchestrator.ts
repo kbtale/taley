@@ -61,26 +61,33 @@ export async function generateUniverseByAlgorithm(options: {
 	runId?: string;
 }): Promise<SeedResponse> {
 	const { premise, complexity, rngSeed = Date.now(), runId = crypto.randomUUID() } = options;
-	console.info(`[generation:${runId}] start premiseLength=${premise.length} complexity=${complexity}`);
+	console.info(
+		`[generation:${runId}] start premiseLength=${premise.length} complexity=${complexity}`
+	);
 	const nodesById = new Map<string, Node>();
 	const nodeIdByNormalizedName = new Map<string, string>();
 	const mentionsIndex: MentionRecord[] = [];
 	const edges: Edge[] = [];
 	const edgeKeys = new Set<string>();
 
-	const universe = await runStageWithRetries('universe', () =>
-		generateUniverseMetadata(premise, complexity)
-	, runId);
+	const universe = await runStageWithRetries(
+		'universe',
+		() => generateUniverseMetadata(premise, complexity),
+		runId
+	);
 
 	for (const category of ENVIRONMENT_ORDER) {
-		const generated = await runStageWithRetries(`environment:${category}`, () =>
-			generateEnvironmentBatch({
-				universe,
-				category,
-				complexity,
-				existingNodes: [...nodesById.values()]
-			})
-		, runId);
+		const generated = await runStageWithRetries(
+			`environment:${category}`,
+			() =>
+				generateEnvironmentBatch({
+					universe,
+					category,
+					complexity,
+					existingNodes: [...nodesById.values()]
+				}),
+			runId
+		);
 
 		for (const entity of generated) {
 			upsertNode(entity, nodesById, nodeIdByNormalizedName);
@@ -90,14 +97,17 @@ export async function generateUniverseByAlgorithm(options: {
 	}
 
 	const psychologySeeds = buildCharacterPsychologySeedSet(complexity, rngSeed);
-	const generatedCharacters = await runStageWithRetries('characters', () =>
-		generateCharacterBatch({
-			universe,
-			complexity,
-			existingNodes: [...nodesById.values()],
-			psychologySeeds
-		})
-	, runId);
+	const generatedCharacters = await runStageWithRetries(
+		'characters',
+		() =>
+			generateCharacterBatch({
+				universe,
+				complexity,
+				existingNodes: [...nodesById.values()],
+				psychologySeeds
+			}),
+		runId
+	);
 
 	for (const character of generatedCharacters) {
 		upsertNode(character, nodesById, nodeIdByNormalizedName);
@@ -112,7 +122,7 @@ export async function generateUniverseByAlgorithm(options: {
 
 		let targetId = nodeIdByNormalizedName.get(mention.normalizedName);
 		if (!targetId) {
-			const unknownNode = createUnknownNode(mention);
+			const unknownNode = createUnknownNode(universe.id, mention);
 			upsertNode(unknownNode, nodesById, nodeIdByNormalizedName);
 			targetId = unknownNode.id;
 		}
@@ -153,7 +163,9 @@ async function generateUniverseMetadata(premise: string, complexity: GenerationC
 
 	const tuples = extractSectionArrayTuples(markdown, generationMarkdownSectionOrder[0]);
 	if (tuples.length !== 1) {
-		throw new Error(`Section ${generationMarkdownSectionOrder[0]} must contain exactly one tuple line`);
+		throw new Error(
+			`Section ${generationMarkdownSectionOrder[0]} must contain exactly one tuple line`
+		);
 	}
 	const tuple = universeMetadataTupleSchema.parse(tuples[0]);
 	return universeMetadataSchema.parse(mapUniverseTupleToMetadata(tuple));
@@ -177,7 +189,9 @@ async function generateEnvironmentBatch(options: {
 		'Return one array tuple per line in this exact order:',
 		'[name, description, dynamicAttributesArray].',
 		'Mention references inside descriptions using token format x!Name!x.',
-		contextNames.length > 0 ? `Existing context: ${contextNames.join(', ')}` : 'No prior context yet.',
+		contextNames.length > 0
+			? `Existing context: ${contextNames.join(', ')}`
+			: 'No prior context yet.',
 		`Return markdown with exactly one section heading: ## ${sectionName}.`,
 		'Inside that section include exactly one fenced code block containing only tuple lines (no object keys, no wrapper arrays).',
 		'Use double quotes in array values.'
@@ -190,7 +204,9 @@ async function generateEnvironmentBatch(options: {
 
 	const tupleLines = extractSectionArrayTuples(markdown, sectionName);
 	const tuples = environmentBatchTupleSchema.parse(tupleLines);
-	const mappedNodes = tuples.map((tuple, index) => mapEnvironmentTupleToNode(tuple, category, index));
+	const mappedNodes = tuples.map((tuple, index) =>
+		mapEnvironmentTupleToNode(universe.id, tuple, category, index)
+	);
 	const response = environmentBatchSchema.parse({ nodes: mappedNodes });
 
 	for (const node of response.nodes) {
@@ -232,7 +248,9 @@ async function generateCharacterBatch(options: {
 
 	const tupleLines = extractSectionArrayTuples(markdown, sectionName);
 	const tuples = characterBatchTupleSchema.parse(tupleLines);
-	const mappedNodes = tuples.map((tuple, index) => mapCharacterTupleToNode(tuple, index));
+	const mappedNodes = tuples.map((tuple, index) =>
+		mapCharacterTupleToNode(universe.id, tuple, index)
+	);
 	const response = characterBatchSchema.parse({ nodes: mappedNodes });
 
 	return response.nodes as Node[];
@@ -246,9 +264,9 @@ function upsertNode(node: Node, byId: Map<string, Node>, byName: Map<string, str
 	}
 }
 
-function createUnknownNode(mention: MentionRecord): Node {
+function createUnknownNode(universeId: string, mention: MentionRecord): Node {
 	return {
-		id: buildUnknownNodeId(mention.name, mention.normalizedName),
+		id: buildUnknownNodeId(universeId, mention.name, mention.normalizedName),
 		name: mention.name,
 		category: 'Unknown',
 		description: 'Auto-created from unresolved mention token.',
@@ -259,19 +277,27 @@ function createUnknownNode(mention: MentionRecord): Node {
 	};
 }
 
-async function runStageWithRetries<T>(stage: string, run: () => Promise<T>, runId: string): Promise<T> {
+async function runStageWithRetries<T>(
+	stage: string,
+	run: () => Promise<T>,
+	runId: string
+): Promise<T> {
 	let lastError: unknown;
 
 	for (let attempt = 1; attempt <= STAGE_RETRY_ATTEMPTS; attempt++) {
 		const startedAt = Date.now();
 		try {
 			const result = await run();
-			console.info(`[generation:${runId}] stage=${stage} attempt=${attempt} status=ok durationMs=${Date.now() - startedAt}`);
+			console.info(
+				`[generation:${runId}] stage=${stage} attempt=${attempt} status=ok durationMs=${Date.now() - startedAt}`
+			);
 			return result;
 		} catch (error: unknown) {
 			lastError = error;
 			const message = error instanceof Error ? error.message : String(error);
-			console.warn(`[generation:${runId}] stage=${stage} attempt=${attempt} status=error durationMs=${Date.now() - startedAt} message=${message}`);
+			console.warn(
+				`[generation:${runId}] stage=${stage} attempt=${attempt} status=error durationMs=${Date.now() - startedAt} message=${message}`
+			);
 			if (attempt === STAGE_RETRY_ATTEMPTS) {
 				break;
 			}
