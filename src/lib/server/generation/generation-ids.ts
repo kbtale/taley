@@ -4,15 +4,24 @@ export function buildUniverseId(name: string, seedPremise: string): string {
 	return `universe:${slug}-${hash}`;
 }
 
-export function buildNodeId(prefix: string, name: string, index: number): string {
+export function buildNodeId(
+	universeId: string,
+	prefix: string,
+	name: string,
+	index: number
+): string {
 	const slug = slugify(name) || 'entity';
-	const hash = hashString(`${prefix}|${name}|${index}`);
+	const hash = hashString(`${universeId}|${prefix}|${name}|${index}`);
 	return `node:${prefix}-${slug}-${hash}`;
 }
 
-export function buildUnknownNodeId(name: string, normalizedName: string): string {
+export function buildUnknownNodeId(
+	universeId: string,
+	name: string,
+	normalizedName: string
+): string {
 	const slug = slugify(normalizedName) || slugify(name) || 'entity';
-	const hash = hashString(normalizedName || name);
+	const hash = hashString(`${universeId}|${normalizedName || name}`);
 	return `node:unknown-${slug}-${hash}`;
 }
 

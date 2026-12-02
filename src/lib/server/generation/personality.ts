@@ -13,9 +13,24 @@ export interface CharacterPsychologySeed {
 	moral_alignment: string;
 }
 
-const MBTI = ['INTJ', 'INTP', 'ENTJ', 'ENTP', 'INFJ', 'INFP', 'ENFJ', 'ENFP', 'ISTJ', 'ISFJ', 'ESTJ', 'ESFJ', 'ISTP', 'ISFP', 'ESTP', 'ESFP'];
-const ENNEAGRAM = ['1w9', '1w2', '2w1', '2w3', '3w2', '3w4', '4w3', '4w5', '5w4', '5w6', '6w5', '6w7', '7w6', '7w8', '8w7', '8w9', '9w8', '9w1'];
-const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawful Neutral', 'True Neutral', 'Chaotic Neutral', 'Lawful Evil', 'Neutral Evil', 'Chaotic Evil'];
+const MBTI = [
+	'INTJ',
+	'INTP',
+	'ENTJ',
+	'ENTP',
+	'INFJ',
+	'INFP',
+	'ENFJ',
+	'ENFP',
+	'ISTJ',
+	'ISFJ',
+	'ESTJ',
+	'ESFJ',
+	'ISTP',
+	'ISFP',
+	'ESTP',
+	'ESFP'
+];
 
 const CHARACTER_COUNT_BY_COMPLEXITY: Record<GenerationComplexity, number> = {
 	low: 9,
@@ -129,13 +144,40 @@ const BIG5_PROFILE_BY_ARCHETYPE: Record<
 		neuroticism: number;
 	}
 > = {
-	Analytical: { openness: 76, conscientiousness: 68, extraversion: 42, agreeableness: 45, neuroticism: 48 },
-	Diplomatic: { openness: 71, conscientiousness: 56, extraversion: 59, agreeableness: 74, neuroticism: 55 },
-	Sentinel: { openness: 46, conscientiousness: 79, extraversion: 53, agreeableness: 66, neuroticism: 42 },
-	Explorer: { openness: 63, conscientiousness: 46, extraversion: 73, agreeableness: 53, neuroticism: 46 }
+	Analytical: {
+		openness: 76,
+		conscientiousness: 68,
+		extraversion: 42,
+		agreeableness: 45,
+		neuroticism: 48
+	},
+	Diplomatic: {
+		openness: 71,
+		conscientiousness: 56,
+		extraversion: 59,
+		agreeableness: 74,
+		neuroticism: 55
+	},
+	Sentinel: {
+		openness: 46,
+		conscientiousness: 79,
+		extraversion: 53,
+		agreeableness: 66,
+		neuroticism: 42
+	},
+	Explorer: {
+		openness: 63,
+		conscientiousness: 46,
+		extraversion: 73,
+		agreeableness: 53,
+		neuroticism: 46
+	}
 };
 
-export function buildCharacterPsychologySeedSet(complexity: GenerationComplexity, seed = Date.now()): CharacterPsychologySeed[] {
+export function buildCharacterPsychologySeedSet(
+	complexity: GenerationComplexity,
+	seed = Date.now()
+): CharacterPsychologySeed[] {
 	const rng = createRng(seed);
 	const count = CHARACTER_COUNT_BY_COMPLEXITY[complexity];
 	const output: CharacterPsychologySeed[] = [];
@@ -189,7 +231,7 @@ function scoreAround(base: number, rng: () => number): number {
 }
 
 function createRng(seed: number): () => number {
-	let state = seed >>> 0;
+	let state = seed >>> 0 || 0x9e3779b9;
 	return () => {
 		state ^= state << 13;
 		state ^= state >>> 17;

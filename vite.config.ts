@@ -6,6 +6,7 @@ import UnoCSS from 'unocss/vite';
 export default defineConfig({
 	plugins: [UnoCSS(), sveltekit()],
 	test: {
+		passWithNoTests: true,
 		expect: { requireAssertions: true },
 		projects: [
 			{

@@ -44,11 +44,7 @@ export const universeMetadataSchema = universeSchema.pick({
 	constraints: true
 });
 
-export const universeMetadataTupleSchema = z.tuple([
-	z.string(),
-	z.string(),
-	z.array(z.string())
-]);
+export const universeMetadataTupleSchema = z.tuple([z.string(), z.string(), z.array(z.string())]);
 
 export const environmentNodeSchema = nodeSchema.refine(
 	(node) => node.category !== 'Character' && node.category !== 'Unknown',
@@ -68,11 +64,7 @@ export const characterBatchSchema = z.object({
 	nodes: z.array(characterNodeSchema)
 });
 
-export const environmentNodeTupleSchema = z.tuple([
-	z.string(),
-	z.string(),
-	z.array(z.string())
-]);
+export const environmentNodeTupleSchema = z.tuple([z.string(), z.string(), z.array(z.string())]);
 
 export const characterNodeTupleSchema = z.tuple([
 	z.string(),

@@ -54,6 +54,13 @@ async function main() {
 	await strictQuery(scoped, schemaOnlyScript, 'apply_init_schema', {
 		ignoreAlreadyExists: true
 	});
+
+	const ftsScriptPath = new URL('../surreal/fts.surql', import.meta.url);
+	const ftsScript = await readFile(ftsScriptPath, 'utf8');
+	await strictQuery(scoped, ftsScript, 'apply_fts_schema', {
+		ignoreAlreadyExists: true
+	});
+
 	await strictQuery(scoped, 'INFO FOR DB;', 'verify_db_scope');
 	await scoped.close();
 
@@ -90,7 +97,7 @@ async function strictQuery(
 		if (options?.ignoreAlreadyExists && /already exists/i.test(message)) {
 			return;
 		}
-		throw new Error(`Bootstrap failed (${operation}): ${message}`);
+		throw new Error(`Bootstrap failed (${operation}): ${message}`, { cause: error });
 	}
 
 	if (!Array.isArray(result)) {

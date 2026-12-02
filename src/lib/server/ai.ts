@@ -1,22 +1,43 @@
-import { OPENROUTER_API_KEY, APP_URL, APP_NAME } from '$env/static/private';
+import { env } from '$env/dynamic/private';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
-const TALey_CORE_RULES = `
+const TALEY_CORE_RULES = `
 # Taley Storyboard Rules
 The info in this file is meant to be handled in ENGLISH.
 
 1. Any element on the board must have: id, name, category, and payload.
 2. CATEGORIES: 'Character', 'Collective', 'Location', 'Event', 'Artifact', 'Concept', 'Phenomenon', 'Unknown'.
-3. CHARACTERS: Must include identity (name, age, species, gender), appearance (desc, clothes, mods), psychology (mbti, enneagram, big5, alignment), biography, and dynamic_attributes.
-6. Big 5 scores MUST be integers from 1 to 100.
-7. dynamic_attributes must be a flat array of strings (tags).
+3. CHARACTERS: Must include identity (name, age, species, gender), appearance (description, clothing, modifications), psychology (mbti, enneagram, big5, moral_alignment), biography, and dynamic_attributes.
+4. Big 5 scores MUST be integers from 1 to 100.
+5. dynamic_attributes must be a flat array of strings (tags).
 
 RESPONSE FORMATS:
-- Format 1 (Seed): List of Nodes and Connections.
-- Format 2 (Impact): List of affected Categories and Attributes with mutation instructions.
-- Format 3 (Mutation): Nodes to create, Nodes to update, Connections to create, and IDs to delete.
+- Format 1 (Seed): Tuple lines grouped under Markdown headings.
+- Format 2 (Mutation): Structured JSON ripple-effect proposals with concrete before/after diffs.
 `;
+
+class NonRetryableAIError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'NonRetryableAIError';
+	}
+}
+
+function getValidatedApiKey(): string {
+	const apiKey = env.OPENROUTER_API_KEY?.trim() ?? '';
+	if (
+		!apiKey ||
+		/^your[_-]/i.test(apiKey) ||
+		/placeholder/i.test(apiKey) ||
+		/changeme/i.test(apiKey)
+	) {
+		throw new NonRetryableAIError(
+			'OPENROUTER_API_KEY is missing or still set to a placeholder value.'
+		);
+	}
+	return apiKey;
+}
 
 export async function requestTaleyAIMarkdown(options: {
 	prompt: string;
@@ -25,6 +46,10 @@ export async function requestTaleyAIMarkdown(options: {
 	retries?: number;
 	formatInstruction?: string;
 }): Promise<string> {
+	const apiKey = getValidatedApiKey();
+	const appUrl = env.APP_URL?.trim() || 'http://localhost:5173';
+	const appName = env.APP_NAME?.trim() || 'Taley';
+
 	const {
 		prompt,
 		model = 'google/gemini-3.1-flash-lite-preview',
@@ -36,7 +61,7 @@ export async function requestTaleyAIMarkdown(options: {
 	const body = JSON.stringify({
 		model,
 		messages: [
-			{ role: 'system', content: `${TALey_CORE_RULES}\n${formatInstruction}` },
+			{ role: 'system', content: `${TALEY_CORE_RULES}\n${formatInstruction}` },
 			{ role: 'user', content: prompt }
 		],
 		max_tokens: maxTokens
@@ -51,9 +76,9 @@ export async function requestTaleyAIMarkdown(options: {
 			const response = await fetch(OPENROUTER_URL, {
 				method: 'POST',
 				headers: {
-					'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
-					'HTTP-Referer': APP_URL,
-					'X-Title': APP_NAME,
+					Authorization: `Bearer ${apiKey}`,
+					'HTTP-Referer': appUrl,
+					'X-Title': appName,
 					'Content-Type': 'application/json'
 				},
 				body,
@@ -61,25 +86,37 @@ export async function requestTaleyAIMarkdown(options: {
 			});
 
 			if (!response.ok) {
-				if (response.status === 429 || response.status >= 500) {
+				if (response.status === 429 || response.status === 408 || response.status >= 500) {
+					if (attempt >= retries) {
+						throw new Error(`OpenRouter error ${response.status}: ${await response.text()}`);
+					}
 					attempt++;
 					const delay = Math.pow(2, attempt) * 1000;
 					await new Promise((res) => setTimeout(res, delay));
 					continue;
 				}
-				throw new Error(`OpenRouter error ${response.status}: ${await response.text()}`);
+				throw new NonRetryableAIError(
+					`OpenRouter error ${response.status}: ${await response.text()}`
+				);
 			}
 
 			const data = await response.json();
 			const content = data.choices?.[0]?.message?.content;
-			if (!content) throw new Error('Empty AI response');
+			if (!content) {
+				throw new Error('Empty AI response');
+			}
 
 			return String(content);
 		} catch (error: unknown) {
+			if (error instanceof NonRetryableAIError) {
+				throw error;
+			}
 			if (error instanceof Error && error.name === 'AbortError') {
 				throw new Error('Request timeout', { cause: error });
 			}
-			if (attempt >= retries) throw error;
+			if (attempt >= retries) {
+				throw error;
+			}
 			attempt++;
 		} finally {
 			clearTimeout(timeoutId);

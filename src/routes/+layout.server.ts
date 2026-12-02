@@ -7,7 +7,7 @@ export const load: LayoutServerLoad = async () => {
 		return {
 			dbStatus: db.status
 		};
-	} catch (error) {
+	} catch {
 		return {
 			dbStatus: 'disconnected'
 		};
