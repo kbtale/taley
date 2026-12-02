@@ -21,6 +21,8 @@ import type {
 import { computeInitialLayout } from '../layout/graph-layout.js';
 import { buildNodeId } from './generation/generation-ids.js';
 import { normalizeName, parseMentionTokens } from './generation/mention-parser.js';
+import type { MutationCommitInput } from '../schemas/mutation.js';
+import { applyNestedFieldPatch } from './mutation.js';
 
 const db = new Surreal();
 const RECORD_ID_PATTERN = /^[a-z_][a-z0-9_]*:[a-z0-9._:-]+$/i;
@@ -836,6 +838,102 @@ export async function appendChronicleEvent(
 	);
 
 	return { id, ...event };
+}
+
+export async function commitUniverseMutation(
+	universeId: string,
+	input: MutationCommitInput
+): Promise<{
+	updatedNodes: AppNode[];
+	createdNodes: AppNode[];
+	createdEdges: AppEdge[];
+	deletedNodeIds: string[];
+	event: AppEvent;
+} | null> {
+	assertRecordId(universeId, 'universeId');
+	const snapshot = await getUniverseSnapshot(universeId);
+	if (!snapshot) {
+		return null;
+	}
+
+	const nodeMap = new Map(snapshot.nodes.map((node) => [node.id, node]));
+	const acceptedDiffs = input.diffs.filter((diff) => diff.accepted);
+	const touchedIds = new Set<string>();
+
+	for (const diff of acceptedDiffs) {
+		const existing = nodeMap.get(diff.nodeId);
+		if (!existing) continue;
+		const patched = applyNestedFieldPatch(existing, diff.field, diff.newValue);
+		nodeMap.set(diff.nodeId, patched);
+		touchedIds.add(diff.nodeId);
+	}
+
+	const updatedNodes: AppNode[] = [];
+	for (const nodeId of touchedIds) {
+		const patched = nodeMap.get(nodeId);
+		if (!patched) continue;
+		const res = await updateNode(universeId, nodeId, {
+			name: patched.name,
+			description: patched.description,
+			payload: patched.payload,
+			syncMentions: true
+		});
+		if (res) {
+			updatedNodes.push(res.node);
+		}
+	}
+
+	const createdNodes: AppNode[] = [];
+	for (const toCreate of input.nodesToCreate) {
+		const created = await createNode(universeId, {
+			name: toCreate.name,
+			category: toCreate.category,
+			description: toCreate.description,
+			payload: {
+				description: toCreate.description,
+				dynamic_attributes: toCreate.dynamic_attributes ?? []
+			}
+		});
+		if (created) {
+			createdNodes.push(created.node);
+		}
+	}
+
+	const createdEdges: AppEdge[] = [];
+	for (const edge of input.edgesToCreate) {
+		const created = await createEdge(universeId, {
+			source: edge.source,
+			target: edge.target,
+			visual_nature: edge.visual_nature,
+			relational_context: edge.relational_context
+		});
+		if (created) {
+			createdEdges.push(created);
+		}
+	}
+
+	const deletedNodeIds: string[] = [];
+	for (const nodeId of input.nodeIdsToDelete) {
+		const deleted = await deleteNode(universeId, nodeId);
+		if (deleted) {
+			deletedNodeIds.push(nodeId);
+		}
+	}
+
+	const event = await appendChronicleEvent(universeId, {
+		type: 'mutation',
+		name: 'Mutation',
+		message: input.summary || input.description,
+		timestamp: Date.now()
+	});
+
+	return {
+		updatedNodes,
+		createdNodes,
+		createdEdges,
+		deletedNodeIds,
+		event
+	};
 }
 
 export function assertRecordId(value: string, field: string) {
