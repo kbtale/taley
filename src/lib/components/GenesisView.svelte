@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { onDestroy, onMount } from 'svelte';
+	import { toast } from '@ui-sdk/svelte/toast';
 	import { getUIState } from '$lib/state/ui.svelte.js';
 	import { computeInitialLayout } from '$lib/layout/graph-layout.js';
-	import { onDestroy } from 'svelte';
+	import { createSampleUniverseSnapshot } from '$lib/data/sample-universe.js';
+	import type { UniverseSummary } from '$lib/state/types.js';
 
 	const ui = getUIState();
 
@@ -11,6 +14,10 @@
 	let generationStatus = $state('');
 	let generationError = $state<string | null>(null);
 	let statusTimer = $state<ReturnType<typeof setInterval> | null>(null);
+	let isGenerating = $state(false);
+	let savedUniverses = $state<UniverseSummary[]>([]);
+	let loadingSaved = $state(false);
+
 	const statusSequence = [
 		'Connecting to synthesis engine...',
 		'Drafting universe constraints...',
@@ -18,11 +25,24 @@
 		'Persisting graph state...'
 	] as const;
 
-	$effect(() => {
+	onMount(async () => {
 		textareaRef?.focus();
+		if (ui.dbStatus !== 'connected') return;
+		loadingSaved = true;
+		try {
+			const res = await fetch('/api/universe');
+			if (res.ok) {
+				const data = await res.json();
+				if (Array.isArray(data.universes)) {
+					savedUniverses = data.universes;
+				}
+			}
+		} catch {
+			savedUniverses = [];
+		} finally {
+			loadingSaved = false;
+		}
 	});
-
-	let isGenerating = $state(false);
 
 	function startStatusSequence() {
 		let i = 0;
@@ -46,6 +66,24 @@
 	onDestroy(() => {
 		stopStatusSequence();
 	});
+
+	function exploreSampleWorld() {
+		const snapshot = createSampleUniverseSnapshot();
+		ui.loadUniverseSnapshot(snapshot, { isLocalSession: true });
+		toast.success('Opened Salt & Glass Archipelago');
+	}
+
+	async function openSavedUniverse(universeId: string) {
+		try {
+			const res = await fetch(`/api/universe/${encodeURIComponent(universeId)}`);
+			if (!res.ok) throw new Error('Could not open universe');
+			const snapshot = await res.json();
+			ui.loadUniverseSnapshot(snapshot, { isLocalSession: false });
+			toast.success(`Opened ${snapshot.universe.name}`);
+		} catch {
+			toast.error('Failed to open saved universe');
+		}
+	}
 
 	async function createUniverse() {
 		if (!seedPrompt.trim() || isGenerating) return;
@@ -79,6 +117,7 @@
 			const { universe, nodes, edges } = data;
 			const fallbackLayout = computeInitialLayout(nodes);
 
+			ui.resetUniverse();
 			ui.setUniverse({
 				id: data.universeId,
 				name: universe.name,
@@ -117,7 +156,9 @@
 				ui.addEdge({
 					id: crypto.randomUUID(),
 					source: edge.source,
-					target: edge.target
+					target: edge.target,
+					visual_nature: edge.visual_nature ?? 'Neutral',
+					relational_context: edge.relational_context ?? 'Related'
 				});
 			});
 
@@ -128,6 +169,7 @@
 				message: `Universe "${universe.name}" generated successfully.`,
 				timestamp: Date.now()
 			});
+			toast.success(`Created ${universe.name}`);
 		} catch (err: unknown) {
 			console.error('Generation Error:', err);
 			generationError =
@@ -140,21 +182,38 @@
 
 	function setTry(text: string) {
 		seedPrompt = text;
+		textareaRef?.focus();
 	}
 </script>
 
-<section class="h-full w-full flex flex-col items-center justify-center px-6 md:px-24">
-	<div class="w-full max-w-3xl flex flex-col items-center relative z-10">
-		<div class="text-center">
+<section class="h-full w-full overflow-y-auto px-5 py-10 md:px-16">
+	<div class="w-full max-w-3xl mx-auto flex flex-col items-center relative z-10 space-y-8">
+		<div class="text-center space-y-3">
+			<div
+				class="inline-flex items-center gap-2 px-3 py-1 bg-stone-100 border border-stone-300 text-[10px] font-sans uppercase tracking-widest font-bold text-stone-700"
+			>
+				<span
+					class="w-2 h-2 rounded-full {ui.dbStatus === 'connected'
+						? 'bg-muted-teal'
+						: 'bg-sunlit-clay'}"
+				></span>
+				<span>
+					{ui.dbStatus === 'connected' ? 'SurrealDB Connected' : 'Sample World Mode Ready'}
+				</span>
+			</div>
 			<h1 class="font-heading text-3xl md:text-4xl font-bold tracking-tight text-stone-900">
 				What do you want to create?
 			</h1>
+			<p class="font-sans text-sm text-stone-600 max-w-xl mx-auto">
+				Seed a living storyboard graph of locations, factions, artifacts, and psychologically
+				grounded characters.
+			</p>
 		</div>
 
 		<div class="w-full">
 			<div class="relative group">
 				<div
-					class="w-full bg-stone-50 border border-stone-200 flex items-end shadow-sm duration-300 transition-all focus-within:border-burnt-peach focus-within:ring-1 focus-within:ring-burnt-peach/20"
+					class="w-full bg-stone-50 border border-stone-300 flex items-end shadow-sm duration-200 transition-all focus-within:border-burnt-peach focus-within:ring-1 focus-within:ring-burnt-peach/20"
 				>
 					<textarea
 						bind:value={seedPrompt}
@@ -167,8 +226,9 @@
 
 					<div class="p-2">
 						<button
+							type="button"
 							onclick={createUniverse}
-							class="w-10 h-10 flex items-center justify-center bg-burnt-peach text-linen hover:opacity-90 transition-opacity disabled:opacity-20"
+							class="w-10 h-10 flex items-center justify-center bg-burnt-peach text-linen hover:opacity-90 transition-opacity disabled:opacity-25"
 							disabled={!seedPrompt.trim() || isGenerating}
 							aria-label="Create Universe"
 						>
@@ -179,7 +239,7 @@
 
 				{#if isGenerating}
 					<div class="pt-4 text-center">
-						<p class="font-sans text-xs uppercase tracking-widest text-stone-500">
+						<p class="font-sans text-xs uppercase tracking-widest text-stone-600">
 							{generationStatus}
 						</p>
 					</div>
@@ -187,77 +247,128 @@
 
 				{#if generationError}
 					<div class="pt-4 text-center">
-						<p class="font-sans text-sm text-red-700">{generationError}</p>
+						<p class="font-sans text-sm text-red-700" role="alert">{generationError}</p>
 						<button
+							type="button"
 							onclick={createUniverse}
-							class="mt-2 px-3 py-1 text-xs uppercase tracking-wider border border-stone-300 text-stone-700 hover:bg-stone-100"
+							class="mt-2 px-3 py-1.5 text-xs uppercase tracking-wider border border-stone-300 text-stone-700 hover:bg-stone-100"
 							disabled={isGenerating || !seedPrompt.trim()}
 						>
-							Re-ignite
+							Try Again
 						</button>
 					</div>
 				{/if}
 
-				<div class="flex flex-wrap justify-center gap-4 pt-4 opacity-60">
-					<span class="font-sans text-[10px] uppercase tracking-wider text-stone-500">Try:</span>
+				<div class="flex flex-wrap justify-center gap-3 pt-4">
+					<span class="font-sans text-[10px] uppercase tracking-wider text-stone-500 self-center">
+						Try:
+					</span>
 					<button
-						onclick={() => setTry('A hard sci-fi orbital colony...')}
-						class="font-sans italic text-xs hover:text-burnt-peach transition-colors"
+						type="button"
+						onclick={() => setTry('A hard sci-fi orbital colony rationed by solar mirrors')}
+						class="font-sans italic text-xs text-stone-600 hover:text-burnt-peach transition-colors"
 					>
 						"A hard sci-fi orbital colony..."
 					</button>
 					<button
-						onclick={() => setTry('A low-fantasy island nation...')}
-						class="font-sans italic text-xs hover:text-burnt-peach transition-colors"
+						type="button"
+						onclick={() => setTry('A low-fantasy island nation ruled by cartographer guilds')}
+						class="font-sans italic text-xs text-stone-600 hover:text-burnt-peach transition-colors"
 					>
 						"A low-fantasy island nation..."
 					</button>
 					<button
-						onclick={() => setTry('A dystopian underwater city...')}
-						class="font-sans italic text-xs hover:text-burnt-peach transition-colors"
+						type="button"
+						onclick={() => setTry('A dystopian underwater city lit by bioluminescent algae')}
+						class="font-sans italic text-xs text-stone-600 hover:text-burnt-peach transition-colors"
 					>
 						"A dystopian underwater city..."
 					</button>
 				</div>
 			</div>
 
-			<div class="flex flex-col items-center pt-8">
-				<span class="font-sans text-xs uppercase tracking-widest text-stone-500 font-bold">
-					Complexity
-				</span>
-				<div class="flex items-center p-1 bg-stone-100 border-1 border-solid border-stone-300 mt-1">
-					<button
-						onclick={() => (complexity = 'low')}
-						class="px-8 py-2 font-sans text-[10px] uppercase tracking-widest transition-colors duration-200 {complexity ===
-						'low'
-							? 'bg-burnt-peach text-linen font-bold shadow-sm'
-							: 'text-stone-500 hover:bg-stone-200'}"
-						disabled={isGenerating}
-					>
-						Low
-					</button>
-					<button
-						onclick={() => (complexity = 'medium')}
-						class="px-8 py-2 font-sans text-[10px] uppercase tracking-widest transition-colors duration-200 {complexity ===
-						'medium'
-							? 'bg-burnt-peach text-linen font-bold shadow-sm'
-							: 'text-stone-500 hover:bg-stone-200'}"
-						disabled={isGenerating}
-					>
-						Medium
-					</button>
-					<button
-						onclick={() => (complexity = 'high')}
-						class="px-8 py-2 font-sans text-[10px] uppercase tracking-widest transition-colors duration-200 {complexity ===
-						'high'
-							? 'bg-burnt-peach text-linen font-bold shadow-sm'
-							: 'text-stone-500 hover:bg-stone-200'}"
-						disabled={isGenerating}
-					>
-						High
-					</button>
+			<div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6">
+				<div class="flex flex-col items-center sm:items-start">
+					<span class="font-sans text-[10px] uppercase tracking-widest text-stone-600 font-bold">
+						Complexity
+					</span>
+					<div class="flex items-center p-1 bg-stone-100 border border-stone-300 mt-1">
+						<button
+							type="button"
+							onclick={() => (complexity = 'low')}
+							class="px-5 py-1.5 font-sans text-[10px] uppercase tracking-widest transition-colors {complexity ===
+							'low'
+								? 'bg-burnt-peach text-linen font-bold'
+								: 'text-stone-600 hover:bg-stone-200'}"
+							disabled={isGenerating}
+						>
+							Low
+						</button>
+						<button
+							type="button"
+							onclick={() => (complexity = 'medium')}
+							class="px-5 py-1.5 font-sans text-[10px] uppercase tracking-widest transition-colors {complexity ===
+							'medium'
+								? 'bg-burnt-peach text-linen font-bold'
+								: 'text-stone-600 hover:bg-stone-200'}"
+							disabled={isGenerating}
+						>
+							Medium
+						</button>
+						<button
+							type="button"
+							onclick={() => (complexity = 'high')}
+							class="px-5 py-1.5 font-sans text-[10px] uppercase tracking-widest transition-colors {complexity ===
+							'high'
+								? 'bg-burnt-peach text-linen font-bold'
+								: 'text-stone-600 hover:bg-stone-200'}"
+							disabled={isGenerating}
+						>
+							High
+						</button>
+					</div>
 				</div>
+
+				<button
+					type="button"
+					onclick={exploreSampleWorld}
+					class="px-5 py-3 bg-stone-900 text-linen font-heading font-bold text-xs uppercase tracking-widest hover:bg-burnt-peach transition-colors inline-flex items-center gap-2 shadow-sm"
+				>
+					<span class="i-lucide-compass text-base"></span>
+					Explore Sample World
+				</button>
 			</div>
 		</div>
+
+		{#if loadingSaved || savedUniverses.length > 0}
+			<div class="w-full pt-4 border-t border-stone-300/70 space-y-3">
+				<h2 class="font-sans text-[10px] uppercase tracking-[0.2em] font-bold text-stone-500">
+					Recent Universes
+				</h2>
+				{#if loadingSaved}
+					<p class="font-sans text-xs text-stone-500">Loading saved worlds...</p>
+				{:else}
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						{#each savedUniverses as item (item.id)}
+							<button
+								type="button"
+								onclick={() => openSavedUniverse(item.id)}
+								class="text-left p-4 bg-stone-50 border border-stone-300 hover:border-burnt-peach transition-colors"
+							>
+								<div class="flex items-center justify-between gap-2">
+									<span class="font-heading font-bold text-sm text-stone-900 truncate">
+										{item.name}
+									</span>
+									<span class="font-mono text-[10px] text-stone-500 shrink-0">
+										{item.nodeCount} nodes
+									</span>
+								</div>
+								<p class="font-sans text-xs text-stone-600 mt-1 line-clamp-2">{item.premise}</p>
+							</button>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/if}
 	</div>
 </section>

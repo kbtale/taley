@@ -31,7 +31,6 @@ export default defineConfig({
           padding: 0;
           font: inherit;
           cursor: pointer;
-          outline: inherit;
         }
       `
 		}
