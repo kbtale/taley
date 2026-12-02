@@ -38,11 +38,11 @@
 		isSearching = true;
 		const timer = setTimeout(async () => {
 			try {
-				const params = new URLSearchParams();
-				if (trimmed) params.set('q', trimmed);
-				if (activeCat !== 'All') params.set('category', activeCat);
+				const queryParts: string[] = [];
+				if (trimmed) queryParts.push(`q=${encodeURIComponent(trimmed)}`);
+				if (activeCat !== 'All') queryParts.push(`category=${encodeURIComponent(activeCat)}`);
 				const res = await fetch(
-					`/api/universe/${encodeURIComponent(uid)}/search?${params.toString()}`,
+					`/api/universe/${encodeURIComponent(uid)}/search?${queryParts.join('&')}`,
 					{ signal: controller.signal }
 				);
 				if (res.ok) {
