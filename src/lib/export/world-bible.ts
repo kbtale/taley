@@ -208,7 +208,7 @@ export function buildObsidianVaultFiles(
 	const usedPaths = new Set<string>(['00-Overview.md']);
 	for (const node of nodes) {
 		const folder = FOLDER_BY_CATEGORY[node.category] ?? 'Unknown';
-		let baseName = sanitizeFilename(node.name);
+		const baseName = sanitizeFilename(node.name);
 		let path = `${folder}/${baseName}.md`;
 		let suffix = 2;
 		while (usedPaths.has(path)) {

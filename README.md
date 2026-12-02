@@ -1,42 +1,61 @@
-# sv
+# Taley
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+**Taley** is an editorial AI Worldbuilding Studio and Living Storyboard Graph built with **SvelteKit 2**, **Svelte 5 runes**, **UnoCSS**, **SurrealDB v3**, **OpenRouter**, and **@ui-sdk/svelte**.
 
-## Creating a project
+Seed a narrative premise into an interconnected graph of Locations, Collectives, Events, Phenomena, Concepts, Artifacts, and psychologically grounded Characters, then evolve the world through reviewable ripple-effect mutations, inline codex editing with `@mention` autocomplete, full-text search, and World Bible export.
 
-If you're seeing this, you've probably already done this step. Congrats!
+## Core Features
 
-```sh
-# create a new project
-npx sv create my-app
+- **Genesis Synthesis & Instant Sample World:** Generate a multi-category world from a text premise via OpenRouter, or click **Explore Sample World** to open the built-in _Salt & Glass Archipelago_ immediately with zero external setup.
+- **Interactive Storyboard Graph:** Pan, zoom, fit-to-view, filter by category, auto-arrange deterministic clusters, drag nodes with debounced position persistence, and inspect typed curved edges (`Positive`, `Negative`, `Hierarchical`, `Belonging`, `Neutral`) with `relational_context` labels.
+- **Entity Codex & Inline Editor:** Inspect and edit Character identity, appearance, psychology (MBTI, Enneagram, Big 5 sliders, moral alignment), biography, attributes, and connections. Mention tokens (`x!Name!x`) render as clickable entity pills, and typing `@` inside descriptions or biographies opens keyboard-navigable autocomplete that syncs graph edges on save.
+- **World Mutation Engine:** Propose narrative shifts from the Chronicle panel (`POST /api/universe/[id]/mutate`), toggle individual nested field diffs on or off in `DiffSidebar`, and commit accepted changes with Chronicle event logging (`POST /api/universe/[id]/mutate/commit`).
+- **Atlas, Lexicon FTS Search & Command Palette:** Browse entities by category in Atlas, search biographies, descriptions, names, and attributes via SurrealDB FTS (`GET /api/universe/[id]/search`), or press `Ctrl+K` from anywhere.
+- **World Bible Export:** Download a structured single-file Markdown World Bible (`.md`) or an Obsidian Vault archive (`.zip`) with categorized folders, YAML frontmatter, and automatic `[[WikiLinks]]`.
+
+## Quickstart
+
+### 1. Install Dependencies
+
+```bash
+bun install
 ```
 
-To recreate this project with the same configuration:
+### 2. Explore Immediately (Zero Setup)
 
-```sh
-# recreate this project
-npx sv@0.13.0 create --template minimal --types ts --add prettier eslint vitest="usages:unit,component" playwright --no-download-check --no-install .
+Start the dev server directly without SurrealDB or an API key and click **Explore Sample World**:
+
+```bash
+bun run dev
 ```
 
-## Developing
+### 3. Full Persistence & AI Generation (Optional)
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+Copy `.env.example` to `.env` and fill in your SurrealDB credentials and `OPENROUTER_API_KEY`:
 
-```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+```bash
+cp .env.example .env
+docker compose up -d
+bun run db:bootstrap
+bun run dev
 ```
 
-## Building
+`bun run db:bootstrap` initializes the SurrealDB namespace, database, tables, relation constraints (`surreal/init.surql`), and full-text search analyzer and indexes (`surreal/fts.surql`).
 
-To create a production version of your app:
+## Architecture Overview
 
-```sh
-npm run build
+- `src/lib/server/generation/`: Multi-stage tuple-line Markdown synthesis, universe-scoped deterministic IDs, mention extraction, and Big 5 / MBTI / Enneagram congruence sampling.
+- `src/lib/server/db.ts`: Single-flight SurrealDB connection management, statement-level error verification, and scoped repository functions for universes, nodes, edges, FTS search, and atomic mutation commits.
+- `src/lib/server/mutation.ts`: Structured ripple-effect mutation proposal engine with arbitrary nested field diffing and local preview fallback.
+- `src/lib/export/world-bible.ts`: Single-file Markdown World Bible builder, Obsidian Vault converter, and ZIP archive packager.
+- `src/lib/components/`: Editorial studio interface (`GraphCanvas`, `InspectionPanel`, `SidePanel`, `DiffSidebar`, `AtlasView`, `LexiconView`, `SettingsView`, and `@ui-sdk/svelte` dialogs).
+
+## Verification Commands
+
+```bash
+bun run check
+bun run lint
+bun run test:unit -- --run
+bun run build
+bun run test:e2e
 ```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
