@@ -31,7 +31,7 @@ bun run dev
 
 ### 3. Full Persistence & AI Generation (Optional)
 
-Copy `.env.example` to `.env` and fill in your SurrealDB credentials and `OPENROUTER_API_KEY`:
+Copy `.env.example` to `.env` and set either `GEMINI_API_KEY` (Google AI Studio) or `OPENROUTER_API_KEY`, plus your SurrealDB credentials:
 
 ```bash
 cp .env.example .env

@@ -1,6 +1,9 @@
 import { env } from '$env/dynamic/private';
 
+const GOOGLE_AI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const DEFAULT_GOOGLE_MODEL = 'gemini-2.5-flash';
+const DEFAULT_OPENROUTER_MODEL = 'google/gemini-3.1-flash-lite-preview';
 
 const TALEY_CORE_RULES = `
 # Taley Storyboard Rules
@@ -24,19 +27,64 @@ class NonRetryableAIError extends Error {
 	}
 }
 
-function getValidatedApiKey(): string {
-	const apiKey = env.OPENROUTER_API_KEY?.trim() ?? '';
+interface ProviderConfig {
+	provider: 'google' | 'openrouter';
+	url: string;
+	apiKey: string;
+	defaultModel: string;
+	headers: Record<string, string>;
+}
+
+function isUsableApiKey(raw: string | undefined): string | null {
+	const value = raw?.trim() ?? '';
 	if (
-		!apiKey ||
-		/^your[_-]/i.test(apiKey) ||
-		/placeholder/i.test(apiKey) ||
-		/changeme/i.test(apiKey)
+		!value ||
+		/^your[_-]/i.test(value) ||
+		/placeholder/i.test(value) ||
+		/changeme/i.test(value) ||
+		/^(openrouter|gemini|google)_key$/i.test(value)
 	) {
-		throw new NonRetryableAIError(
-			'OPENROUTER_API_KEY is missing or still set to a placeholder value.'
-		);
+		return null;
 	}
-	return apiKey;
+	return value;
+}
+
+function resolveProviderConfig(): ProviderConfig {
+	const googleKey = isUsableApiKey(env.GEMINI_API_KEY) ?? isUsableApiKey(env.GOOGLE_AI_API_KEY);
+	if (googleKey) {
+		return {
+			provider: 'google',
+			url: GOOGLE_AI_URL,
+			apiKey: googleKey,
+			defaultModel: env.GEMINI_MODEL?.trim() || DEFAULT_GOOGLE_MODEL,
+			headers: {
+				Authorization: `Bearer ${googleKey}`,
+				'Content-Type': 'application/json'
+			}
+		};
+	}
+
+	const openRouterKey = isUsableApiKey(env.OPENROUTER_API_KEY);
+	if (openRouterKey) {
+		const appUrl = env.APP_URL?.trim() || 'http://localhost:5173';
+		const appName = env.APP_NAME?.trim() || 'Taley';
+		return {
+			provider: 'openrouter',
+			url: OPENROUTER_URL,
+			apiKey: openRouterKey,
+			defaultModel: env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL,
+			headers: {
+				Authorization: `Bearer ${openRouterKey}`,
+				'HTTP-Referer': appUrl,
+				'X-Title': appName,
+				'Content-Type': 'application/json'
+			}
+		};
+	}
+
+	throw new NonRetryableAIError(
+		'Missing AI API key. Set GEMINI_API_KEY (or GOOGLE_AI_API_KEY) or OPENROUTER_API_KEY.'
+	);
 }
 
 export async function requestTaleyAIMarkdown(options: {
@@ -46,13 +94,11 @@ export async function requestTaleyAIMarkdown(options: {
 	retries?: number;
 	formatInstruction?: string;
 }): Promise<string> {
-	const apiKey = getValidatedApiKey();
-	const appUrl = env.APP_URL?.trim() || 'http://localhost:5173';
-	const appName = env.APP_NAME?.trim() || 'Taley';
+	const provider = resolveProviderConfig();
 
 	const {
 		prompt,
-		model = 'google/gemini-3.1-flash-lite-preview',
+		model = provider.defaultModel,
 		maxTokens = 8000,
 		retries = 3,
 		formatInstruction = 'Return ONLY markdown with strict section headings and fenced code blocks.'
@@ -73,14 +119,9 @@ export async function requestTaleyAIMarkdown(options: {
 		const timeoutId = setTimeout(() => controller.abort(), 45000);
 
 		try {
-			const response = await fetch(OPENROUTER_URL, {
+			const response = await fetch(provider.url, {
 				method: 'POST',
-				headers: {
-					Authorization: `Bearer ${apiKey}`,
-					'HTTP-Referer': appUrl,
-					'X-Title': appName,
-					'Content-Type': 'application/json'
-				},
+				headers: provider.headers,
 				body,
 				signal: controller.signal
 			});
@@ -88,7 +129,7 @@ export async function requestTaleyAIMarkdown(options: {
 			if (!response.ok) {
 				if (response.status === 429 || response.status === 408 || response.status >= 500) {
 					if (attempt >= retries) {
-						throw new Error(`OpenRouter error ${response.status}: ${await response.text()}`);
+						throw new Error(`AI provider error ${response.status}: ${await response.text()}`);
 					}
 					attempt++;
 					const delay = Math.pow(2, attempt) * 1000;
@@ -96,7 +137,7 @@ export async function requestTaleyAIMarkdown(options: {
 					continue;
 				}
 				throw new NonRetryableAIError(
-					`OpenRouter error ${response.status}: ${await response.text()}`
+					`AI provider error ${response.status}: ${await response.text()}`
 				);
 			}
 
