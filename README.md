@@ -1,4 +1,5 @@
 # Taley
+<img width="1916" height="911" alt="image" src="https://github.com/user-attachments/assets/4c4fc0a3-9b7f-4202-9831-e39295809811" />
 
 **Taley** is an editorial AI Worldbuilding Studio and Living Storyboard Graph built with **SvelteKit 2**, **Svelte 5 runes**, **UnoCSS**, **SurrealDB v3**, **OpenRouter**, and **@ui-sdk/svelte**.
 
